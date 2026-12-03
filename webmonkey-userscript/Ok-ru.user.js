@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ok.ru
 // @description  Watch videos in external player.
-// @version      1.0.0
+// @version      1.0.1
 // @include      /^https?:\/\/(?:href\.li\/\?https?:\/\/)?(?:[^\.\/]*\.)*ok\.ru\/video(?:embed)?\/.*$/
 // @icon         https://ok.ru/favicon.ico
 // @run-at       document-end
@@ -137,15 +137,15 @@ var process_video_url = function(video_url, video_type, vtt_url, referer_url) {
 }
 
 var process_hls_url = function(hls_url, vtt_url, referer_url) {
-  process_video_url(/* video_url= */ hls_url, /* video_type= */ 'application/x-mpegurl', vtt_url, referer_url)
+  process_video_url(/* video_url= */ hls_url + '#video.m3u8', /* video_type= */ 'application/x-mpegurl', vtt_url, referer_url)
 }
 
 var process_dash_url = function(dash_url, vtt_url, referer_url) {
-  process_video_url(/* video_url= */ dash_url, /* video_type= */ 'application/dash+xml', vtt_url, referer_url)
+  process_video_url(/* video_url= */ dash_url + '#video.mpd', /* video_type= */ 'application/dash+xml', vtt_url, referer_url)
 }
 
 var process_mp4_url = function(mp4_url, vtt_url, referer_url) {
-  process_video_url(/* video_url= */ mp4_url, /* video_type= */ 'video/mp4', vtt_url, referer_url)
+  process_video_url(/* video_url= */ mp4_url + '#video.mp4', /* video_type= */ 'video/mp4', vtt_url, referer_url)
 }
 
 // ----------------------------------------------------------------------------- process page
@@ -161,33 +161,53 @@ var process_page = function() {
 }
 
 var process_data = function(data) {
-  var regex, hls_url
+  var regex, hls_url, mp4_url
 
   if (!hls_url) {
-    regex = /^.*?\\"hlsMasterPlaylistUrl\\":\\"(http[^"]+)\\".*$/i
+    regex = /^.*?\\?"hlsMasterPlaylistUrl\\?":\\?"(http[^"]+)\\?".*$/i
     if (regex.test(data))
       hls_url = data.replace(regex, '$1')
   }
 
   if (!hls_url) {
-    regex = /^.*?\\"hlsManifestUrl\\":\\"(http[^"]+)\\".*$/i
+    regex = /^.*?\\?"hlsManifestUrl\\?":\\?"(http[^"]+)\\?".*$/i
     if (regex.test(data))
       hls_url = data.replace(regex, '$1')
   }
 
-  if (hls_url)
-    preprocess_hls_url(hls_url)
+  // transfer HLS video stream
+  if (hls_url) {
+    process_hls_url(preprocess_url(hls_url))
+    return
+  }
+
+  if (!mp4_url) {
+    regex = /^.*?\\?"name\\?":\\?"hd\\?",\\?"url\\?":\\?"(http[^"]+)\\?".*$/i
+    if (regex.test(data))
+      mp4_url = data.replace(regex, '$1')
+  }
+
+  if (!mp4_url) {
+    regex = /^.*?\\?"name\\?":\\?"sd\\?",\\?"url\\?":\\?"(http[^"]+)\\?".*$/i
+    if (regex.test(data))
+      mp4_url = data.replace(regex, '$1')
+  }
+
+  // transfer MP4 video file
+  if (mp4_url) {
+    process_mp4_url(preprocess_url(mp4_url))
+    return
+  }
 }
 
-var preprocess_hls_url = function(hls_url) {
-  if (!hls_url) return
+var preprocess_url = function(url) {
+  if (url) {
+    // expand ascii-encoded unicode
+    while(url.indexOf('\\u') !== -1)
+      url = JSON.parse('"' + url + '"')
+  }
 
-  // expand ascii-encoded unicode
-  while(hls_url.indexOf('\\u') !== -1)
-    hls_url = JSON.parse('"' + hls_url + '"')
-
-  // transfer video stream
-  process_hls_url(hls_url)
+  return url
 }
 
 // ----------------------------------------------------------------------------- bootstrap

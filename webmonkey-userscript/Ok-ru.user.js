@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ok.ru
 // @description  Watch videos in external player.
-// @version      1.0.1
+// @version      1.0.2
 // @include      /^https?:\/\/(?:href\.li\/\?https?:\/\/)?(?:[^\.\/]*\.)*ok\.ru\/video(?:embed)?\/.*$/
 // @icon         https://ok.ru/favicon.ico
 // @run-at       document-end
@@ -19,6 +19,7 @@
 
 var user_options = {
   "common": {
+    "prefer_mp4_video_file":        false,
     "redirect_embedded_iframes":    false
   },
   "webmonkey": {
@@ -175,11 +176,8 @@ var process_data = function(data) {
       hls_url = data.replace(regex, '$1')
   }
 
-  // transfer HLS video stream
-  if (hls_url) {
-    process_hls_url(preprocess_url(hls_url))
-    return
-  }
+  if (hls_url)
+    hls_url = preprocess_url(hls_url)
 
   if (!mp4_url) {
     regex = /^.*?\\?"name\\?":\\?"hd\\?",\\?"url\\?":\\?"(http[^"]+)\\?".*$/i
@@ -193,11 +191,16 @@ var process_data = function(data) {
       mp4_url = data.replace(regex, '$1')
   }
 
-  // transfer MP4 video file
-  if (mp4_url) {
-    process_mp4_url(preprocess_url(mp4_url))
-    return
-  }
+  if (mp4_url)
+    mp4_url = preprocess_url(mp4_url)
+
+  // transfer video
+  if (mp4_url && user_options.common.prefer_mp4_video_file)
+    process_mp4_url(mp4_url)
+  else if (hls_url)
+    process_hls_url(hls_url)
+  else if (mp4_url)
+    process_mp4_url(mp4_url)
 }
 
 var preprocess_url = function(url) {
